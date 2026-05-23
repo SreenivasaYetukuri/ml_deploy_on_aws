@@ -2,6 +2,15 @@ import boto3
 import os
 import json
 import base64
+import sys
+
+# Load configuration
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from config import AWS_ACCOUNT_ID, AWS_REGION, AWS_ROLE_NAME, INSTANCE_TYPE, WORKER_INSTANCE_COUNT, EBS_VOLUME_SIZE, KEY_PAIR_NAME, SECURITY_GROUP_NAME, VPC_CIDR, SUBNET_CIDR
+except ImportError:
+    print("ERROR: config.py not found. Please copy config_template.py to config.py and update with your AWS credentials.")
+    sys.exit(1)
 
 # Initialize Boto3 EC2 resource and client
 ec2_resource = boto3.resource('ec2')
@@ -41,8 +50,8 @@ route_table.associate_with_subnet(SubnetId=subnet.id)
 
 # Create a Security Group
 security_group = ec2_resource.create_security_group(
-    GroupName='MySecurityGroup',
-    Description='My security group',
+    GroupName=SECURITY_GROUP_NAME,
+    Description='ML Deploy on AWS security group',
     VpcId=vpc.id
 )
 security_group.authorize_ingress(
@@ -58,24 +67,25 @@ security_group.authorize_ingress(
 print(f"Security Group Created: {security_group.id}")
 
 # Create a key pair
-key_pair = ec2_client.create_key_pair(KeyName='MyKeyPair')
+key_pair = ec2_client.create_key_pair(KeyName=KEY_PAIR_NAME)
 private_key = key_pair['KeyMaterial']
 
 # Save the private key to a file
-with open('MyKeyPair.pem', 'w') as file:
+with open(f'{KEY_PAIR_NAME}.pem', 'w') as file:
     file.write(private_key)
-print("Key Pair Created and Saved: MyKeyPair.pem")
+print(f"Key Pair Created and Saved: {KEY_PAIR_NAME}.pem")
 
 # Set file permissions (Linux/Mac OS)
-os.chmod('MyKeyPair.pem', 0o400)
+os.chmod(f'{KEY_PAIR_NAME}.pem', 0o400)
 
 images = ec2_client.describe_images(
     Filters=[
         {'Name': 'name', 'Values': ['ubuntu/images/hvm-ssd/ubuntu-focal-20.04-amd64-server-*']},
+        #{'Name': 'name', 'Values': ['ubuntu/images/hvm-ssd/ami-0b6c6ebed2801a5cb']},
         {'Name': 'architecture', 'Values': ['x86_64']},
         {'Name': 'root-device-type', 'Values': ['ebs']}
     ],
-    Owners=['012345678912']
+    Owners=[AWS_ACCOUNT_ID]
 )
 
 # Sort the images by creation date and pick the latest
@@ -110,12 +120,12 @@ role_arn = iam.get_role(RoleName='LabRole')['Role']['Arn']
 # Launch an EC2 instance with a specified EBS volume size
 instances = ec2_resource.create_instances(
     ImageId=latest_ubuntu_ami,
-    InstanceType='m4.large',
-    MaxCount=5,
+    InstanceType=INSTANCE_TYPE,
+    MaxCount=WORKER_INSTANCE_COUNT + 1,
     MinCount=1,
-    KeyName='MyKeyPair',
+    KeyName=KEY_PAIR_NAME,
     UserData=user_data_encoded,
-    IamInstanceProfile={'Arn': 'arn:aws:iam::308167270751:instance-profile/LabInstanceProfile'},
+    IamInstanceProfile={'Arn': f'arn:aws:iam::{AWS_ACCOUNT_ID}:instance-profile/LabInstanceProfile'},
     NetworkInterfaces=[{
         'SubnetId': subnet.id,
         'DeviceIndex': 0,
@@ -126,7 +136,7 @@ instances = ec2_resource.create_instances(
         {
             'DeviceName': root_device_name,
             'Ebs': {
-                'VolumeSize': 32,  # Size in GB
+                'VolumeSize': EBS_VOLUME_SIZE,  # Size in GB
                 'DeleteOnTermination': True,
                 'VolumeType': 'gp2',  # General Purpose SSD
             },
@@ -141,7 +151,7 @@ for i, instance in enumerate(instances, start=1):
     instance.wait_until_running()
     instance.load()
 
-    if i <= 4:
+    if i <= WORKER_INSTANCE_COUNT:
         instance_name = f'worker{i}'
     else:
         instance_name = 'orchestrator'

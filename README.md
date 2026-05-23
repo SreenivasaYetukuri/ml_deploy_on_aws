@@ -16,7 +16,8 @@ As applications scale, orchestration becomes essential. It involves managing mul
 In this style, a central entity (main) manages multiple independent virtual computing instances (workers). This design efficiently parallelizes computing scenarios. The main entity distributes tasks, coordinates, and controls, while workers execute tasks independently.
 
 ## 3. Methodology
-![Architecture Diagram](https://i.ibb.co/9pTqRZr/Screenshot-2023-11-20-at-5-54-52-PM.png)
+![Architecture Diagram]
+![alt text](image.png)
 The goal of this project is to automate the deployment of an ML model using a containerized approach, following the main/worker architectural style. The deployment architecture is shown below. Steps include:
 
 ### 1. Develop Docker Files

@@ -1,7 +1,16 @@
 import boto3
 import json
 import time
+import sys
+import os
 
+# Load configuration
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from config import AWS_ACCOUNT_ID
+except ImportError:
+    print("ERROR: config.py not found. Please copy config_template.py to config.py and update with your AWS credentials.")
+    sys.exit(1)
 
 # Initialize the SSM client
 ssm_client = boto3.client('ssm')

@@ -163,4 +163,13 @@ cython_debug/
 
 commands.txt
 
+# Configuration and Credentials
+config.py
+.env
+.env.local
+instance_details.json
+MyKeyPair.pem
+*credentials*
+*secrets*
+
 .DS_Store
